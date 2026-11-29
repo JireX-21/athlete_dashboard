@@ -1,4 +1,4 @@
-export type SportType = "running" | "cycling" | "swimming" | "trail" | "strength" | "other";
+export type SportType = "running" | "cycling" | "swimming" | "strength" | "other";
 export type DataSource = "garmin" | "demo";
 export type SourceParam = "auto" | "garmin" | "demo";
 export type ViewTab = "overview" | "activities" | "trends";
@@ -197,4 +197,37 @@ export interface SyncResponse {
   synced_at: string;
   activity_count: number;
   error: string | null;
+}
+
+export interface RecoveryDay {
+  date: string;
+  day_label: string;
+  sleep_score: number | null;
+  sleep_qualifier: string | null;
+  sleep_seconds: number;
+  deep_seconds: number;
+  light_seconds: number;
+  rem_seconds: number;
+  awake_seconds: number;
+  resting_hr: number | null;
+  hrv_last_night: number | null;
+  hrv_weekly_avg: number | null;
+  hrv_baseline_low: number | null;
+  hrv_baseline_high: number | null;
+  hrv_status: string | null;
+  avg_sleep_hr: number | null;
+  avg_sleep_stress: number | null;
+  body_battery_charged: number | null;
+}
+
+export interface RecoverySummaryResponse {
+  start_date: string;
+  end_date: string;
+  source: DataSource;
+  avg_sleep_score: number | null;
+  avg_sleep_seconds: number;
+  avg_resting_hr: number | null;
+  avg_hrv: number | null;
+  latest: RecoveryDay | null;
+  days: RecoveryDay[];
 }

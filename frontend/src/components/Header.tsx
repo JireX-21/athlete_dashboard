@@ -1,9 +1,6 @@
 import { motion } from "framer-motion";
 import {
-  ChevronLeft,
-  ChevronRight,
   RefreshCw,
-  RotateCcw,
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
@@ -14,7 +11,7 @@ import type {
   StatusResponse,
   ViewTab,
 } from "../types";
-import { formatDateRange } from "../utils";
+import { WeekCalendarPicker } from "./WeekCalendarPicker";
 
 interface HeaderProps {
   activeTab: ViewTab;
@@ -44,7 +41,6 @@ const SPORTS: { id: string; label: SportType | "All" | string }[] = [
   { id: "running", label: "Running" },
   { id: "cycling", label: "Cycling" },
   { id: "swimming", label: "Swimming" },
-  { id: "trail", label: "Trail" },
   { id: "strength", label: "Strength" },
 ];
 
@@ -190,41 +186,12 @@ export function Header({
 
           {/* Week Navigator (prominent on Overview) */}
           {activeTab === "overview" && (
-            <div className="flex items-center gap-2">
-              {weekOffset !== 0 && (
-                <button
-                  onClick={() => onWeekOffsetChange(0)}
-                  className="flex items-center gap-1 rounded-lg border border-sky-400/25 bg-sky-500/10 px-2.5 py-1 text-xs font-medium text-sky-200 hover:bg-sky-500/20 transition-colors cursor-pointer"
-                >
-                  <RotateCcw className="w-3 h-3" />
-                  <span>This Week</span>
-                </button>
-              )}
-              <div className="flex items-center rounded-xl bg-[#071326]/90 border border-sky-400/20 px-1 py-0.5">
-                <button
-                  onClick={() => onWeekOffsetChange(Math.max(-52, weekOffset - 1))}
-                  className="p-1.5 rounded-lg text-sky-200/75 hover:text-white hover:bg-sky-500/15 transition-colors cursor-pointer"
-                  aria-label="Previous week"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <span className="px-3 text-xs font-semibold font-mono tabular-nums text-sky-100 min-w-[138px] text-center">
-                  {weekStart && weekEnd
-                    ? formatDateRange(weekStart, weekEnd)
-                    : weekOffset === 0
-                    ? "Current Week"
-                    : `${weekOffset}w`}
-                </span>
-                <button
-                  onClick={() => onWeekOffsetChange(Math.min(0, weekOffset + 1))}
-                  disabled={weekOffset >= 0}
-                  className="p-1.5 rounded-lg text-sky-200/75 hover:text-white hover:bg-sky-500/15 disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
-                  aria-label="Next week"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
+            <WeekCalendarPicker
+              weekOffset={weekOffset}
+              onWeekOffsetChange={onWeekOffsetChange}
+              weekStart={weekStart}
+              weekEnd={weekEnd}
+            />
           )}
         </div>
       </div>

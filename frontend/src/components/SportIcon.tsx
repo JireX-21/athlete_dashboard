@@ -3,7 +3,6 @@ import {
   Bike,
   Dumbbell,
   Footprints,
-  Mountain,
   Waves,
 } from "lucide-react";
 import type { SportType } from "../types";
@@ -21,8 +20,6 @@ export function SportIcon({ sport, className = "w-4 h-4" }: SportIconProps) {
       return <Bike className={className} />;
     case "swimming":
       return <Waves className={className} />;
-    case "trail":
-      return <Mountain className={className} />;
     case "strength":
       return <Dumbbell className={className} />;
     default:

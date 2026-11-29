@@ -10,6 +10,7 @@ from app.models import (
     ActivityDetail,
     ActivitySummary,
     LapSplit,
+    RecoveryDay,
     RoutePoint,
     SportType,
     TelemetryPoint,
@@ -89,7 +90,7 @@ def generate_demo_activities(
         (2, "running", "Threshold Cruise Intervals 5×1km", "intervals", 56, 11.4, 90, "Letná Park Track"),
         (3, "cycling", "Endurance Aero Spin", "tempo", 74, 34.5, 340, "Karlštejn Loop"),
         (4, "swimming", "2.4km Aerobic Pool Sets", "easy", 44, 2.4, 0, "Podolí Aquatics"),
-        (5, "trail", "Ridge Trail Progressive Climb", "trail", 96, 15.8, 520, "Brdy Highlands"),
+        (5, "running", "Ridge Progressive Long Run", "long", 96, 15.8, 520, "Brdy Highlands"),
         (6, "cycling", "Sunday Peloton Endurance Ride", "long", 125, 58.0, 680, "Křivoklátsko"),
     ]
 
@@ -118,7 +119,7 @@ def generate_demo_activities(
 
             duration_sec = round(base_min * 60 * scale * jitter)
             duration_sec = max(1500, duration_sec)
-            distance_m = round(base_km * 1000 * scale * jitter * (fitness_gain if sport in ("running", "cycling", "trail") else 1.0), 1)
+            distance_m = round(base_km * 1000 * scale * jitter * (fitness_gain if sport in ("running", "cycling") else 1.0), 1)
             if sport == "strength":
                 distance_m = 0.0
             elevation_m = round(base_elev * scale * rng.uniform(0.85, 1.18), 1)
@@ -170,8 +171,6 @@ def generate_demo_activities(
             power = None
             if sport == "running":
                 cadence = round(rng.uniform(174, 184), 1)
-            elif sport == "trail":
-                cadence = round(rng.uniform(164, 176), 1)
             elif sport == "cycling":
                 cadence = round(rng.uniform(86, 94), 1)
                 power = round(rng.uniform(205, 255) * fitness_gain, 1)
@@ -287,7 +286,7 @@ def generate_demo_activity_detail(
 
     # Lap splits
     splits: list[LapSplit] = []
-    if dist >= 1000 and summary.sport_type in ("running", "trail", "swimming"):
+    if dist >= 1000 and summary.sport_type in ("running", "swimming"):
         lap_len = 1000.0 if summary.sport_type != "swimming" else 400.0
         num_laps = max(1, min(20, int(math.ceil(dist / lap_len))))
         remaining_dist = dist
@@ -335,7 +334,7 @@ def generate_demo_activity_detail(
 
     # Organic GPS route for outdoor sports
     route: list[RoutePoint] = []
-    if summary.sport_type in ("running", "cycling", "trail") and dist > 500:
+    if summary.sport_type in ("running", "cycling") and dist > 500:
         base_lat = 50.0755 + rng.uniform(-0.04, 0.04)
         base_lon = 14.4378 + rng.uniform(-0.05, 0.05)
         scale_deg = 0.012 if summary.sport_type == "cycling" else 0.0055
@@ -363,3 +362,54 @@ def generate_demo_activity_detail(
         route=route,
         hr_zone_bounds=bounds,
     )
+
+
+def generate_demo_recovery(
+    start_date: date,
+    end_date: date,
+    resting_hr: int = 52,
+) -> list[RecoveryDay]:
+    """Deterministically synthesize daily sleep score, sleep stages, RHR, and HRV for demo mode."""
+    days: list[RecoveryDay] = []
+    cur = start_date
+    while cur <= end_date:
+        rng = random.Random(cur.toordinal() * 31 + 7)
+        total_sleep = round(rng.uniform(6.7, 8.4) * 3600)
+        deep_pct = rng.uniform(0.18, 0.25)
+        rem_pct = rng.uniform(0.20, 0.27)
+        awake_sec = round(rng.uniform(0, 12) * 60)
+        deep_sec = round(total_sleep * deep_pct)
+        rem_sec = round(total_sleep * rem_pct)
+        light_sec = max(0, total_sleep - deep_sec - rem_sec)
+
+        score = max(62, min(97, round(74 + (total_sleep / 3600 - 6.8) * 11 + rng.uniform(-5, 6))))
+        qualifier = "EXCELLENT" if score >= 88 else ("GOOD" if score >= 76 else "FAIR")
+        rhr = max(42, min(72, resting_hr + rng.randint(-3, 4)))
+        hrv = max(45, min(115, round(78 + (score - 80) * 0.6 + rng.uniform(-7, 7))))
+        hrv_weekly = round(hrv + rng.uniform(-3, 3))
+        status = "BALANCED" if 68 <= hrv <= 104 else ("UNBALANCED" if hrv < 68 else "HIGH")
+
+        days.append(
+            RecoveryDay(
+                date=cur.isoformat(),
+                day_label=cur.strftime("%a"),
+                sleep_score=score,
+                sleep_qualifier=qualifier,
+                sleep_seconds=float(total_sleep),
+                deep_seconds=float(deep_sec),
+                light_seconds=float(light_sec),
+                rem_seconds=float(rem_sec),
+                awake_seconds=float(awake_sec),
+                resting_hr=rhr,
+                hrv_last_night=hrv,
+                hrv_weekly_avg=hrv_weekly,
+                hrv_baseline_low=68,
+                hrv_baseline_high=104,
+                hrv_status=status,
+                avg_sleep_hr=rhr + rng.randint(2, 5),
+                avg_sleep_stress=round(rng.uniform(10.0, 20.0), 1),
+                body_battery_charged=rng.randint(42, 74),
+            )
+        )
+        cur += timedelta(days=1)
+    return days

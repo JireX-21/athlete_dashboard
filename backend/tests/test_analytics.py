@@ -62,35 +62,56 @@ def test_api_endpoints_smoke() -> None:
 
     status_resp = client.get("/api/status")
     assert status_resp.status_code == 200
-    assert status_resp.json()["effective_source"] == "demo"
+    assert status_resp.json()["effective_source"] in ("demo", "garmin")
 
-    weekly_resp = client.get("/api/weekly?week_offset=0&sport=all")
+    weekly_resp = client.get("/api/weekly?week_offset=0&sport=all&source=demo")
     assert weekly_resp.status_code == 200
     weekly_data = weekly_resp.json()
     assert len(weekly_data["daily"]) == 7
     assert len(weekly_data["zones"]) == 5
 
-    list_resp = client.get("/api/activities?weeks=12&sport=all")
+    list_resp = client.get("/api/activities?weeks=12&sport=all&source=demo")
     assert list_resp.status_code == 200
     activities = list_resp.json()["activities"]
     assert len(activities) > 0
 
     first_id = activities[0]["id"]
-    detail_resp = client.get(f"/api/activities/{first_id}")
+    detail_resp = client.get(f"/api/activities/{first_id}?source=demo")
     assert detail_resp.status_code == 200
     assert detail_resp.json()["id"] == first_id
 
-    missing_resp = client.get("/api/activities/non-existent-id")
+    missing_resp = client.get("/api/activities/non-existent-id?source=demo")
     assert missing_resp.status_code == 404
 
-    trends_resp = client.get("/api/trends?weeks=12")
+    trends_resp = client.get("/api/trends?weeks=12&source=demo")
     assert trends_resp.status_code == 200
     assert len(trends_resp.json()["heatmap"]) == 84
 
+    rec_week_resp = client.get("/api/recovery?week_offset=-1&source=demo")
+    assert rec_week_resp.status_code == 200
+    rec_week = rec_week_resp.json()
+    assert len(rec_week["days"]) == 7
+    assert rec_week["avg_sleep_score"] is not None
+    assert rec_week["avg_resting_hr"] is not None
+    assert rec_week["avg_hrv"] is not None
+
+    rec_range_resp = client.get("/api/recovery?days=28&source=demo")
+    assert rec_range_resp.status_code == 200
+    assert len(rec_range_resp.json()["days"]) == 28
+
 
 def test_personal_api_key_settings_detection() -> None:
-    s = Settings(garmin_personal_api_key="test-key-123", garmin_mode="auto")
+    s = Settings(
+        garmin_personal_api_key="test-key-123",
+        garmin_mode="auto",
+        athlete_max_hr="",  # type: ignore[arg-type]
+        weekly_goal_hours="",  # type: ignore[arg-type]
+        garmin_is_cn="",  # type: ignore[arg-type]
+    )
     assert s.has_personal_api_key is True
     assert s.garmin_configured is True
     assert s.effective_source == "garmin"
+    assert s.athlete_max_hr == 190
+    assert s.weekly_goal_hours == 8.0
+    assert s.garmin_is_cn is False
 

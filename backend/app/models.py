@@ -4,7 +4,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
-SportType = Literal["running", "cycling", "swimming", "trail", "strength", "other"]
+SportType = Literal["running", "cycling", "swimming", "strength", "other"]
 DataSource = Literal["garmin", "demo"]
 
 ZONE_NAMES = {
@@ -209,3 +209,36 @@ class SyncResponse(BaseModel):
     synced_at: str
     activity_count: int
     error: Optional[str] = None
+
+
+class RecoveryDay(BaseModel):
+    date: str
+    day_label: str
+    sleep_score: Optional[int] = None
+    sleep_qualifier: Optional[str] = None
+    sleep_seconds: float = 0.0
+    deep_seconds: float = 0.0
+    light_seconds: float = 0.0
+    rem_seconds: float = 0.0
+    awake_seconds: float = 0.0
+    resting_hr: Optional[int] = None
+    hrv_last_night: Optional[int] = None
+    hrv_weekly_avg: Optional[int] = None
+    hrv_baseline_low: Optional[int] = None
+    hrv_baseline_high: Optional[int] = None
+    hrv_status: Optional[str] = None
+    avg_sleep_hr: Optional[int] = None
+    avg_sleep_stress: Optional[float] = None
+    body_battery_charged: Optional[int] = None
+
+
+class RecoverySummaryResponse(BaseModel):
+    start_date: str
+    end_date: str
+    source: DataSource
+    avg_sleep_score: Optional[int] = None
+    avg_sleep_seconds: float = 0.0
+    avg_resting_hr: Optional[int] = None
+    avg_hrv: Optional[int] = None
+    latest: Optional[RecoveryDay] = None
+    days: list[RecoveryDay] = Field(default_factory=list)

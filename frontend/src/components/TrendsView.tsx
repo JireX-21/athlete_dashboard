@@ -7,17 +7,19 @@ import {
   ComposedChart,
   Line,
   LineChart,
-  ReferenceLine,
+  ReferenceArea,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
-import type { TrendsResponse } from "../types";
+import type { RecoverySummaryResponse, TrendsResponse } from "../types";
 import { ZONE_PALETTE } from "../utils";
 
 interface TrendsViewProps {
   data: TrendsResponse | null;
+  recovery: RecoverySummaryResponse | null;
+  sportFilter: string;
   loading: boolean;
   weeks: number;
   onWeeksChange: (w: number) => void;
@@ -31,7 +33,7 @@ const HEATMAP_COLORS: Record<number, string> = {
   4: "bg-cyan-300 border-cyan-100 shadow-[0_0_14px_rgba(103,232,249,0.55)]",
 };
 
-export function TrendsView({ data, loading, weeks, onWeeksChange }: TrendsViewProps) {
+export function TrendsView({ data, recovery, sportFilter, loading, weeks, onWeeksChange }: TrendsViewProps) {
   if (loading && !data) {
     return (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 animate-pulse">
@@ -51,6 +53,18 @@ export function TrendsView({ data, loading, weeks, onWeeksChange }: TrendsViewPr
     heatmapWeeks.push(data.heatmap.slice(i, i + 7));
   }
 
+  const recoverySeries = (recovery?.days ?? []).map((d) => ({
+    date: d.date,
+    label: d.date.slice(5),
+    hrv: d.hrv_last_night,
+    hrvAvg: d.hrv_weekly_avg,
+    rhr: d.resting_hr,
+    sleepScore: d.sleep_score,
+    sleepHours: d.sleep_seconds > 0 ? Number((d.sleep_seconds / 3600).toFixed(1)) : null,
+  }));
+  const baselineLow = recovery?.days.find((d) => d.hrv_baseline_low !== null)?.hrv_baseline_low ?? null;
+  const baselineHigh = recovery?.days.find((d) => d.hrv_baseline_high !== null)?.hrv_baseline_high ?? null;
+
   return (
     <div className="space-y-6">
       {/* Range Selector Header */}
@@ -58,7 +72,7 @@ export function TrendsView({ data, loading, weeks, onWeeksChange }: TrendsViewPr
         <div>
           <h2 className="text-lg font-bold text-white">Multi-Week Performance Trends</h2>
           <p className="text-xs text-sky-200/65">
-            Volume trajectory, HR zone polarization shifts, CTL/ATL fitness-fatigue balance, and consistency
+            Volume trajectory, HR zone polarization shifts, recovery, and training consistency
           </p>
         </div>
 
@@ -194,118 +208,170 @@ export function TrendsView({ data, loading, weeks, onWeeksChange }: TrendsViewPr
         </motion.div>
       </div>
 
-      {/* Row 2: Fitness & Fatigue (CTL/ATL/Form) + Efficiency Trend */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      {/* Row 2: Aerobic Efficiency Trend (single-sport only) */}
+      {sportFilter !== "all" && data.efficiency_series.length > 0 && (
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.12 }}
+          transition={{ delay: 0.14 }}
           className="glass-card rounded-2xl p-6"
         >
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="text-base font-bold text-white">Fitness (CTL) & Fatigue (ATL)</h3>
-              <p className="text-xs text-sky-200/60">42-day chronic load vs 7-day acute load & Form</p>
-            </div>
-            <div className="flex items-center gap-3 text-[11px] font-mono">
-              <span className="flex items-center gap-1 text-sky-300">
-                <span className="h-2 w-2 rounded-full bg-sky-400" /> Fitness
-              </span>
-              <span className="flex items-center gap-1 text-indigo-300">
-                <span className="h-2 w-2 rounded-full bg-indigo-400" /> Fatigue
-              </span>
-              <span className="flex items-center gap-1 text-cyan-300">
-                <span className="h-2 w-2 rounded-full bg-cyan-300" /> Form
-              </span>
-            </div>
-          </div>
+        <div className="mb-4">
+          <h3 className="text-base font-bold text-white">Aerobic Efficiency Factor</h3>
+          <p className="text-xs text-sky-200/60">
+            Speed per heartbeat (higher indicates stronger aerobic fitness)
+          </p>
+        </div>
 
-          <div className="h-[260px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={data.fitness_curve} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="ctlGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#38BDF8" stopOpacity={0.35} />
-                    <stop offset="95%" stopColor="#38BDF8" stopOpacity={0.0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(56,189,248,0.1)" vertical={false} />
-                <XAxis dataKey="label" minTickGap={28} tick={{ fill: "#BAE6FD", fontSize: 11 }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fill: "#7DD3FC", fontSize: 11 }} axisLine={false} tickLine={false} />
-                <ReferenceLine y={0} stroke="rgba(186,230,253,0.22)" strokeDasharray="3 3" />
-                <Tooltip
-                  content={({ active, payload }) => {
-                    if (!active || !payload?.length) return null;
-                    const row = payload[0].payload;
-                    return (
-                      <div className="rounded-xl bg-[#040B16]/95 border border-sky-400/35 p-3 text-xs shadow-xl font-mono space-y-1">
-                        <div className="font-bold text-white mb-1">{row.date}</div>
-                        <div className="text-sky-300">CTL (Fitness): {row.ctl}</div>
-                        <div className="text-indigo-300">ATL (Fatigue): {row.atl}</div>
-                        <div className="text-cyan-300">TSB (Form): {row.form > 0 ? `+${row.form}` : row.form}</div>
+        <div className="h-[240px] w-full">
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart data={data.efficiency_series} margin={{ top: 14, right: 12, left: -16, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="rgba(56,189,248,0.1)" vertical={false} />
+              <XAxis dataKey="label" minTickGap={24} tick={{ fill: "#BAE6FD", fontSize: 11 }} axisLine={false} tickLine={false} />
+              <YAxis domain={["dataMin - 0.15", "dataMax + 0.15"]} tickFormatter={(v) => Number(v).toFixed(1)} tick={{ fill: "#7DD3FC", fontSize: 11 }} axisLine={false} tickLine={false} />
+              <Tooltip
+                content={({ active, payload }) => {
+                  if (!active || !payload?.length) return null;
+                  const row = payload[0].payload;
+                  return (
+                    <div className="rounded-xl bg-[#040B16]/95 border border-sky-400/35 p-3 text-xs shadow-xl font-mono space-y-1">
+                      <div className="font-sans font-bold text-white">{row.name}</div>
+                      <div className="text-sky-200/70">{row.date}</div>
+                      <div className="text-cyan-300">Efficiency: {row.efficiency_factor}</div>
+                      <div className="text-sky-300">
+                        {row.speed_kph} km/h @ {row.avg_hr} bpm
                       </div>
-                    );
-                  }}
-                />
-                <Area type="monotone" dataKey="ctl" stroke="#38BDF8" strokeWidth={2.4} fill="url(#ctlGrad)" dot={false} />
-                <Line type="monotone" dataKey="atl" stroke="#818CF8" strokeWidth={2} dot={false} />
-                <Line type="monotone" dataKey="form" stroke="#67E8F9" strokeWidth={1.6} strokeDasharray="4 3" dot={false} />
-              </ComposedChart>
-            </ResponsiveContainer>
-          </div>
-        </motion.div>
+                    </div>
+                  );
+                }}
+              />
+              <Line
+                type="monotone"
+                dataKey="efficiency_factor"
+                stroke="#38BDF8"
+                strokeWidth={2.4}
+                dot={{ r: 3.5, fill: "#0EA5E9", stroke: "#BAE6FD", strokeWidth: 1.5 }}
+                activeDot={{ r: 6, fill: "#67E8F9" }}
+              />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+      </motion.div>
+      )}
 
-        {/* Aerobic Efficiency Trend */}
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.18 }}
-          className="glass-card rounded-2xl p-6"
-        >
-          <div className="mb-4">
-            <h3 className="text-base font-bold text-white">Aerobic Efficiency Factor</h3>
-            <p className="text-xs text-sky-200/60">
-              Speed per heartbeat (higher indicates stronger aerobic fitness)
-            </p>
-          </div>
-
-          <div className="h-[260px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={data.efficiency_series} margin={{ top: 14, right: 12, left: -16, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(56,189,248,0.1)" vertical={false} />
-                <XAxis dataKey="label" minTickGap={24} tick={{ fill: "#BAE6FD", fontSize: 11 }} axisLine={false} tickLine={false} />
-                <YAxis domain={["dataMin - 0.15", "dataMax + 0.15"]} tickFormatter={(v) => Number(v).toFixed(1)} tick={{ fill: "#7DD3FC", fontSize: 11 }} axisLine={false} tickLine={false} />
-                <Tooltip
-                  content={({ active, payload }) => {
-                    if (!active || !payload?.length) return null;
-                    const row = payload[0].payload;
-                    return (
-                      <div className="rounded-xl bg-[#040B16]/95 border border-sky-400/35 p-3 text-xs shadow-xl font-mono space-y-1">
-                        <div className="font-sans font-bold text-white">{row.name}</div>
-                        <div className="text-sky-200/70">{row.date}</div>
-                        <div className="text-cyan-300">Efficiency: {row.efficiency_factor}</div>
-                        <div className="text-sky-300">
-                          {row.speed_kph} km/h @ {row.avg_hr} bpm
+      {/* Row 3: HRV & Sleep / Resting HR Recovery Trends */}
+      {recoverySeries.length > 0 && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.2 }}
+            className="glass-card rounded-2xl p-6"
+          >
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-base font-bold text-white">HRV vs Balanced Baseline</h3>
+                <p className="text-xs text-sky-200/60">
+                  Overnight HRV (ms) & 7d average against personal baseline band
+                </p>
+              </div>
+              {recovery?.avg_hrv && (
+                <span className="rounded-lg bg-cyan-400/15 border border-cyan-400/30 px-2.5 py-1 text-xs font-mono font-bold text-cyan-200">
+                  Avg {recovery.avg_hrv} ms
+                </span>
+              )}
+            </div>
+            <div className="h-[250px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart data={recoverySeries} margin={{ top: 10, right: 8, left: -16, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(56,189,248,0.1)" vertical={false} />
+                  <XAxis dataKey="label" minTickGap={22} tick={{ fill: "#BAE6FD", fontSize: 11 }} axisLine={false} tickLine={false} />
+                  <YAxis domain={["auto", "auto"]} tick={{ fill: "#7DD3FC", fontSize: 11 }} axisLine={false} tickLine={false} />
+                  {baselineLow !== null && baselineHigh !== null && (
+                    <ReferenceArea y1={baselineLow} y2={baselineHigh} fill="#22D3EE" fillOpacity={0.1} />
+                  )}
+                  <Tooltip
+                    content={({ active, payload }) => {
+                      if (!active || !payload?.length) return null;
+                      const row = payload[0].payload;
+                      return (
+                        <div className="rounded-xl bg-[#040B16]/95 border border-sky-400/35 p-3 text-xs shadow-xl font-mono space-y-1">
+                          <div className="font-bold text-white">{row.date}</div>
+                          {row.hrv !== null && <div className="text-cyan-300">Nightly HRV: {row.hrv} ms</div>}
+                          {row.hrvAvg !== null && <div className="text-sky-300">7d Avg: {row.hrvAvg} ms</div>}
                         </div>
-                      </div>
-                    );
-                  }}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="efficiency_factor"
-                  stroke="#38BDF8"
-                  strokeWidth={2.4}
-                  dot={{ r: 3.5, fill: "#0EA5E9", stroke: "#BAE6FD", strokeWidth: 1.5 }}
-                  activeDot={{ r: 6, fill: "#67E8F9" }}
-                />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-        </motion.div>
-      </div>
+                      );
+                    }}
+                  />
+                  <Line type="monotone" dataKey="hrv" stroke="#22D3EE" strokeWidth={2.2} connectNulls dot={{ r: 2.5, fill: "#22D3EE" }} />
+                  <Line type="monotone" dataKey="hrvAvg" stroke="#38BDF8" strokeWidth={2} strokeDasharray="4 3" connectNulls dot={false} />
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
+          </motion.div>
 
-      {/* Row 3: 12-Week Calendar Intensity Heatmap */}
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.22 }}
+            className="glass-card rounded-2xl p-6"
+          >
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-base font-bold text-white">Sleep Score & Resting HR</h3>
+                <p className="text-xs text-sky-200/60">Nightly sleep quality vs resting heart rate (bpm)</p>
+              </div>
+              <div className="flex items-center gap-2 text-xs font-mono">
+                {recovery?.avg_sleep_score && (
+                  <span className="rounded-lg bg-sky-500/15 border border-sky-400/30 px-2 py-1 text-sky-200">
+                    Sleep {recovery.avg_sleep_score}
+                  </span>
+                )}
+                {recovery?.avg_resting_hr && (
+                  <span className="rounded-lg bg-indigo-500/15 border border-indigo-400/30 px-2 py-1 text-indigo-200">
+                    RHR {recovery.avg_resting_hr} bpm
+                  </span>
+                )}
+              </div>
+            </div>
+            <div className="h-[250px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart data={recoverySeries} margin={{ top: 10, right: 8, left: -16, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="sleepScoreGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#38BDF8" stopOpacity={0.32} />
+                      <stop offset="95%" stopColor="#38BDF8" stopOpacity={0.0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(56,189,248,0.1)" vertical={false} />
+                  <XAxis dataKey="label" minTickGap={22} tick={{ fill: "#BAE6FD", fontSize: 11 }} axisLine={false} tickLine={false} />
+                  <YAxis yAxisId="score" domain={[40, 100]} tick={{ fill: "#7DD3FC", fontSize: 11 }} axisLine={false} tickLine={false} />
+                  <YAxis yAxisId="rhr" orientation="right" domain={["dataMin - 4", "dataMax + 4"]} hide />
+                  <Tooltip
+                    content={({ active, payload }) => {
+                      if (!active || !payload?.length) return null;
+                      const row = payload[0].payload;
+                      return (
+                        <div className="rounded-xl bg-[#040B16]/95 border border-sky-400/35 p-3 text-xs shadow-xl font-mono space-y-1">
+                          <div className="font-bold text-white">{row.date}</div>
+                          {row.sleepScore !== null && (
+                            <div className="text-sky-300">Sleep Score: {row.sleepScore} ({row.sleepHours ?? "—"}h)</div>
+                          )}
+                          {row.rhr !== null && <div className="text-indigo-300">Resting HR: {row.rhr} bpm</div>}
+                        </div>
+                      );
+                    }}
+                  />
+                  <Area yAxisId="score" type="monotone" dataKey="sleepScore" stroke="#38BDF8" strokeWidth={2.2} fill="url(#sleepScoreGrad)" connectNulls dot={false} />
+                  <Line yAxisId="rhr" type="monotone" dataKey="rhr" stroke="#818CF8" strokeWidth={2.2} connectNulls dot={{ r: 2.5, fill: "#818CF8" }} />
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
+          </motion.div>
+        </div>
+      )}
+
+      {/* Row 4: 12-Week Calendar Intensity Heatmap */}
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
@@ -333,25 +399,52 @@ export function TrendsView({ data, loading, weeks, onWeeksChange }: TrendsViewPr
         </div>
 
         <div className="overflow-x-auto pb-1">
-          <div className="inline-flex gap-2 min-w-full justify-between">
-            <div className="flex flex-col justify-between py-1 pr-2 text-[10px] font-mono text-sky-200/55">
-              <span>Mon</span>
-              <span>Wed</span>
-              <span>Fri</span>
-              <span>Sun</span>
-            </div>
-            <div className="grid grid-flow-col gap-2 flex-1">
-              {heatmapWeeks.map((weekCol, wIdx) => (
-                <div key={wIdx} className="grid grid-rows-7 gap-2">
-                  {weekCol.map((day) => (
+          <div className="min-w-[680px]">
+            {/* Column date headers aligned with the 12 week columns */}
+            <div className="flex gap-2 mb-2">
+              <div className="w-8 shrink-0" />
+              <div className="grid grid-cols-12 gap-2 flex-1">
+                {heatmapWeeks.map((weekCol, wIdx) => {
+                  const firstDay = weekCol[0]?.date;
+                  const colLabel = firstDay
+                    ? new Date(`${firstDay}T00:00:00`).toLocaleDateString("en-US", {
+                        month: "short",
+                        day: "numeric",
+                      })
+                    : "";
+                  return (
                     <div
-                      key={day.date}
-                      title={`${day.date}: ${day.minutes}m (${day.activity_count} session${day.activity_count === 1 ? "" : "s"}, Load ${day.load})`}
-                      className={`h-6 w-full min-w-[20px] rounded-md border transition-transform hover:scale-110 ${HEATMAP_COLORS[day.level]}`}
-                    />
-                  ))}
-                </div>
-              ))}
+                      key={`hdr-${wIdx}`}
+                      className="text-center text-[10px] font-mono text-sky-200/60 truncate"
+                      title={firstDay ? `Week of ${firstDay}` : undefined}
+                    >
+                      {colLabel}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex gap-2">
+              <div className="w-8 shrink-0 flex flex-col justify-between py-1 text-[10px] font-mono text-sky-200/55">
+                <span>Mon</span>
+                <span>Wed</span>
+                <span>Fri</span>
+                <span>Sun</span>
+              </div>
+              <div className="grid grid-cols-12 gap-2 flex-1">
+                {heatmapWeeks.map((weekCol, wIdx) => (
+                  <div key={wIdx} className="grid grid-rows-7 gap-2">
+                    {weekCol.map((day) => (
+                      <div
+                        key={day.date}
+                        title={`${day.date}: ${day.minutes}m (${day.activity_count} session${day.activity_count === 1 ? "" : "s"}, Load ${day.load})`}
+                        className={`h-6 w-full rounded-md border transition-transform hover:scale-110 ${HEATMAP_COLORS[day.level]}`}
+                      />
+                    ))}
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         </div>

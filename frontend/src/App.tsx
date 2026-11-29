@@ -6,12 +6,14 @@ import { DailyVolumeChart } from "./components/DailyVolumeChart";
 import { Header } from "./components/Header";
 import { KpiStrip } from "./components/KpiStrip";
 import { RecentActivities } from "./components/RecentActivities";
+import { RecoveryCard } from "./components/RecoveryCard";
 import { SportMixCard } from "./components/SportMixCard";
 import { TrendsView } from "./components/TrendsView";
 import { ZoneVisualizer } from "./components/ZoneVisualizer";
 import type {
   ActivityDetail,
   ActivitySummary,
+  RecoverySummaryResponse,
   SortOption,
   SourceParam,
   StatusResponse,
@@ -41,6 +43,9 @@ export function App() {
   const [trendsLoading, setTrendsLoading] = useState<boolean>(false);
   const [trendWeeks, setTrendWeeks] = useState<number>(12);
 
+  const [recoveryWeek, setRecoveryWeek] = useState<RecoverySummaryResponse | null>(null);
+  const [recoveryTrends, setRecoveryTrends] = useState<RecoverySummaryResponse | null>(null);
+
   const [hoveredZone, setHoveredZone] = useState<number | null>(null);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [syncing, setSyncing] = useState<boolean>(false);
@@ -59,8 +64,12 @@ export function App() {
   const loadWeekly = useCallback(async () => {
     setWeeklyLoading(true);
     try {
-      const data = await api.getWeekly(weekOffset, sportFilter, sourceParam);
+      const [data, recData] = await Promise.all([
+        api.getWeekly(weekOffset, sportFilter, sourceParam),
+        api.getRecoveryWeek(weekOffset, sourceParam).catch(() => null),
+      ]);
       setWeekly(data);
+      if (recData) setRecoveryWeek(recData);
       setErrorBanner(null);
     } catch (err) {
       setErrorBanner(err instanceof Error ? err.message : "Failed to load weekly stats");
@@ -85,8 +94,12 @@ export function App() {
   const loadTrends = useCallback(async () => {
     setTrendsLoading(true);
     try {
-      const data = await api.getTrends(trendWeeks, sportFilter, sourceParam);
+      const [data, recData] = await Promise.all([
+        api.getTrends(trendWeeks, sportFilter, sourceParam),
+        api.getRecoveryRange(Math.min(84, trendWeeks * 7), sourceParam).catch(() => null),
+      ]);
       setTrends(data);
+      if (recData) setRecoveryTrends(recData);
     } catch (err) {
       setErrorBanner(err instanceof Error ? err.message : "Failed to load trends");
     } finally {
@@ -249,6 +262,8 @@ export function App() {
                       />
                     </div>
                   </div>
+
+                  <RecoveryCard data={recoveryWeek} />
                 </div>
               )
             )}
@@ -272,6 +287,8 @@ export function App() {
         {activeTab === "trends" && (
           <TrendsView
             data={trends}
+            recovery={recoveryTrends}
+            sportFilter={sportFilter}
             loading={trendsLoading}
             weeks={trendWeeks}
             onWeeksChange={setTrendWeeks}

@@ -60,11 +60,6 @@ export const SPORT_META: Record<
     color: "#22D3EE",
     pillBg: "bg-cyan-500/15 text-cyan-300 border-cyan-400/25",
   },
-  trail: {
-    label: "Trail",
-    color: "#0EA5E9",
-    pillBg: "bg-sky-600/20 text-sky-200 border-sky-500/30",
-  },
   strength: {
     label: "Strength",
     color: "#6366F1",

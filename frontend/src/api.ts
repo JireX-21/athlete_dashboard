@@ -1,6 +1,7 @@
 import type {
   ActivitiesListResponse,
   ActivityDetail,
+  RecoverySummaryResponse,
   SortOption,
   SourceParam,
   StatusResponse,
@@ -56,5 +57,15 @@ export const api = {
   getTrends: (weeks: number, sport: string, source: SourceParam) =>
     fetchJson<TrendsResponse>(
       `/api/trends?weeks=${weeks}&sport=${encodeURIComponent(sport)}&source=${encodeURIComponent(source)}`
+    ),
+
+  getRecoveryWeek: (weekOffset: number, source: SourceParam) =>
+    fetchJson<RecoverySummaryResponse>(
+      `/api/recovery?week_offset=${weekOffset}&source=${encodeURIComponent(source)}`
+    ),
+
+  getRecoveryRange: (days: number, source: SourceParam) =>
+    fetchJson<RecoverySummaryResponse>(
+      `/api/recovery?days=${days}&source=${encodeURIComponent(source)}`
     ),
 };

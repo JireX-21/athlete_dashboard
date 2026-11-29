@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from typing import Literal, Optional
 
 from fastapi import APIRouter, HTTPException, Query
@@ -9,6 +9,7 @@ from app.config import get_settings
 from app.models import (
     ActivitiesListResponse,
     ActivityDetail,
+    RecoverySummaryResponse,
     StatusResponse,
     SyncResponse,
     TrendsResponse,
@@ -52,7 +53,9 @@ def get_status() -> StatusResponse:
 
 @router.post("/sync", response_model=SyncResponse)
 def sync_data(source: Literal["auto", "garmin", "demo"] = Query("auto")) -> SyncResponse:
+    get_settings.cache_clear()
     svc = get_garmin_service()
+    svc.settings = get_settings()
     svc.clear_cache()
     try:
         used_source, activities = svc.get_activities(weeks=14, requested_source=source, force_refresh=True)
@@ -171,3 +174,25 @@ def get_trends(
         weeks=weeks,
         sport_filter=sport,
     )
+
+
+@router.get("/recovery", response_model=RecoverySummaryResponse)
+def get_recovery(
+    days: int = Query(14, ge=1, le=90),
+    week_offset: Optional[int] = Query(None, ge=-52, le=0),
+    source: Literal["auto", "garmin", "demo"] = Query("auto"),
+) -> RecoverySummaryResponse:
+    svc = get_garmin_service()
+    today = date.today()
+    if week_offset is not None:
+        base_monday = today - timedelta(days=today.weekday())
+        start_d = base_monday + timedelta(days=7 * week_offset)
+        end_d = min(today, start_d + timedelta(days=6)) if week_offset == 0 else start_d + timedelta(days=6)
+    else:
+        end_d = today
+        start_d = today - timedelta(days=days - 1)
+
+    try:
+        return svc.get_recovery_summary(start_d=start_d, end_d=end_d, requested_source=source)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Garmin recovery fetch failed: {exc}") from exc

@@ -24,7 +24,6 @@ SPORT_LABELS: dict[SportType, str] = {
     "running": "Running",
     "cycling": "Cycling",
     "swimming": "Swimming",
-    "trail": "Trail Running",
     "strength": "Strength & Mobility",
     "other": "Other",
 }
@@ -321,7 +320,7 @@ def compute_trends(
             a
             for a in filtered
             if display_start <= _parse_activity_date(a) <= today
-            and a.sport_type in ("running", "trail", "cycling")
+            and a.sport_type in ("running", "cycling")
             and a.avg_hr
             and a.avg_hr > 90
             and a.avg_speed_mps > 0.5
@@ -332,7 +331,7 @@ def compute_trends(
         d = _parse_activity_date(a)
         # Efficiency Factor = speed (m/min) / avg_hr
         ef = round((a.avg_speed_mps * 60.0) / float(a.avg_hr), 2)
-        pace_sec = round(1000.0 / a.avg_speed_mps, 1) if a.sport_type in ("running", "trail") else None
+        pace_sec = round(1000.0 / a.avg_speed_mps, 1) if a.sport_type == "running" else None
         efficiency_series.append(
             EfficiencyPoint(
                 activity_id=a.id,

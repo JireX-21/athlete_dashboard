@@ -2,8 +2,9 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
@@ -33,6 +34,59 @@ class Settings(BaseSettings):
     athlete_resting_hr: int = 52
     week_start_day: Literal["monday", "sunday"] = "monday"
     weekly_goal_hours: float = 8.0
+
+    @field_validator("garmin_mode", mode="before")
+    @classmethod
+    def _clean_mode(cls, v: Any) -> Any:
+        if isinstance(v, str):
+            s = v.strip().lower()
+            if s in ("auto", "garmin", "demo"):
+                return s
+            return "auto"
+        return v
+
+    @field_validator("garmin_is_cn", mode="before")
+    @classmethod
+    def _clean_bool(cls, v: Any) -> Any:
+        if isinstance(v, str) and not v.strip():
+            return False
+        return v
+
+    @field_validator("athlete_max_hr", mode="before")
+    @classmethod
+    def _clean_max_hr(cls, v: Any) -> Any:
+        if isinstance(v, str) and not v.strip():
+            return 190
+        return v
+
+    @field_validator("athlete_resting_hr", mode="before")
+    @classmethod
+    def _clean_resting_hr(cls, v: Any) -> Any:
+        if isinstance(v, str) and not v.strip():
+            return 52
+        return v
+
+    @field_validator("weekly_goal_hours", mode="before")
+    @classmethod
+    def _clean_goal_hours(cls, v: Any) -> Any:
+        if isinstance(v, str) and not v.strip():
+            return 8.0
+        return v
+
+    @field_validator("week_start_day", mode="before")
+    @classmethod
+    def _clean_week_start(cls, v: Any) -> Any:
+        if isinstance(v, str):
+            s = v.strip().lower()
+            return s if s in ("monday", "sunday") else "monday"
+        return v
+
+    @field_validator("garmin_api_url", mode="before")
+    @classmethod
+    def _clean_api_url(cls, v: Any) -> Any:
+        if isinstance(v, str) and not v.strip():
+            return "https://personal.connectapi.garmin.com"
+        return v
 
     @property
     def has_connect_credentials(self) -> bool:

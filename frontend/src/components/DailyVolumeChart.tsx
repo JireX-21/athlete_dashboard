@@ -22,7 +22,6 @@ interface DailyVolumeChartProps {
 const SPORT_STACK_KEYS = [
   { key: "running", label: "Running", color: SPORT_META.running.color },
   { key: "cycling", label: "Cycling", color: SPORT_META.cycling.color },
-  { key: "trail", label: "Trail", color: SPORT_META.trail.color },
   { key: "swimming", label: "Swimming", color: SPORT_META.swimming.color },
   { key: "strength", label: "Strength", color: SPORT_META.strength.color },
   { key: "other", label: "Other", color: SPORT_META.other.color },
@@ -49,7 +48,6 @@ export function DailyVolumeChart({
     z5: Number(((d.by_zone_seconds.z5 ?? 0) / 60).toFixed(1)),
     running: Number(((d.by_sport_seconds.running ?? 0) / 60).toFixed(1)),
     cycling: Number(((d.by_sport_seconds.cycling ?? 0) / 60).toFixed(1)),
-    trail: Number(((d.by_sport_seconds.trail ?? 0) / 60).toFixed(1)),
     swimming: Number(((d.by_sport_seconds.swimming ?? 0) / 60).toFixed(1)),
     strength: Number(((d.by_sport_seconds.strength ?? 0) / 60).toFixed(1)),
     other: Number(((d.by_sport_seconds.other ?? 0) / 60).toFixed(1)),
