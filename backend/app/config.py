@@ -35,6 +35,10 @@ class Settings(BaseSettings):
     week_start_day: Literal["monday", "sunday"] = "monday"
     weekly_goal_hours: float = 8.0
 
+    dashboard_username: str = "admin"
+    dashboard_password: str = ""
+    cors_origins: str = ""
+
     @field_validator("garmin_mode", mode="before")
     @classmethod
     def _clean_mode(cls, v: Any) -> Any:
@@ -87,6 +91,26 @@ class Settings(BaseSettings):
         if isinstance(v, str) and not v.strip():
             return "https://personal.connectapi.garmin.com"
         return v
+
+    @field_validator("dashboard_username", mode="before")
+    @classmethod
+    def _clean_dashboard_username(cls, v: Any) -> Any:
+        if isinstance(v, str) and not v.strip():
+            return "admin"
+        return v
+
+    @property
+    def allowed_cors_origins(self) -> list[str]:
+        origins = [
+            "http://localhost:5173",
+            "http://127.0.0.1:5173",
+        ]
+        if self.cors_origins.strip():
+            for raw in self.cors_origins.split(","):
+                cleaned = raw.strip().rstrip("/")
+                if cleaned and cleaned not in origins:
+                    origins.append(cleaned)
+        return origins
 
     @property
     def has_connect_credentials(self) -> bool:

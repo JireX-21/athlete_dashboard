@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 from datetime import date
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from app.config import Settings
+import app.main as main_module
+from app.config import Settings, get_settings
 from app.main import app
 from app.services.analytics import compute_trends, compute_weekly_summary
 from app.services.demo_data import generate_demo_activities, generate_demo_activity_detail
@@ -114,4 +116,54 @@ def test_personal_api_key_settings_detection() -> None:
     assert s.athlete_max_hr == 190
     assert s.weekly_goal_hours == 8.0
     assert s.garmin_is_cn is False
+
+
+def test_optional_basic_auth_and_health_bypass(monkeypatch) -> None:
+    monkeypatch.setenv("DASHBOARD_USERNAME", "jirka")
+    monkeypatch.setenv("DASHBOARD_PASSWORD", "s3cr3t-pass")
+    get_settings.cache_clear()
+    try:
+        # Render health check stays unauthenticated
+        assert client.get("/api/health").status_code == 200
+
+        # API endpoints require Basic Auth
+        unauth = client.get("/api/status")
+        assert unauth.status_code == 401
+        assert "Basic" in unauth.headers.get("www-authenticate", "")
+
+        wrong = client.get("/api/status", auth=("jirka", "wrong"))
+        assert wrong.status_code == 401
+
+        ok = client.get("/api/status", auth=("jirka", "s3cr3t-pass"))
+        assert ok.status_code == 200
+    finally:
+        monkeypatch.delenv("DASHBOARD_USERNAME", raising=False)
+        monkeypatch.delenv("DASHBOARD_PASSWORD", raising=False)
+        get_settings.cache_clear()
+
+
+def test_static_frontend_serving_and_api_404(monkeypatch, tmp_path: Path) -> None:
+    dist_dir = tmp_path / "dist"
+    assets_dir = dist_dir / "assets"
+    assets_dir.mkdir(parents=True)
+    (dist_dir / "index.html").write_text("<!doctype html><title>BluePulse Test</title>", encoding="utf-8")
+    (assets_dir / "app.js").write_text("console.log('ok');", encoding="utf-8")
+
+    monkeypatch.setattr(main_module, "FRONTEND_DIST_DIR", dist_dir)
+
+    root_resp = client.get("/")
+    assert root_resp.status_code == 200
+    assert "BluePulse Test" in root_resp.text
+
+    asset_resp = client.get("/assets/app.js")
+    assert asset_resp.status_code == 200
+    assert "console.log" in asset_resp.text
+
+    spa_fallback = client.get("/trends")
+    assert spa_fallback.status_code == 200
+    assert "BluePulse Test" in spa_fallback.text
+
+    unknown_api = client.get("/api/does-not-exist")
+    assert unknown_api.status_code == 404
+    assert unknown_api.json()["detail"] == "Not Found"
 
